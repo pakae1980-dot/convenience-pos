@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8"><title>เข้าสู่ระบบ - POS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body class="center">
+<form method="post" class="card login">
+  <h2>🛒 Convenience Store POS</h2>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in messages %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  <label>ชื่อผู้ใช้</label>
+  <input name="username" required autofocus>
+  <label>รหัสผ่าน</label>
+  <input name="password" type="password" required>
+  <button type="submit">เข้าสู่ระบบ</button>
+  <p class="hint">admin / admin123 &nbsp;·&nbsp; staff1 / staff123</p>
+</form>
+</body></html>
