@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8"><title>จัดการสินค้า</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<header class="topbar">
+  <span>📦 จัดการสินค้า</span>
+  <nav><a href="{{ url_for('pos') }}">🛒 หน้าขาย</a><a href="{{ url_for('logout') }}">🚪 ออก</a></nav>
+</header>
+
+<div class="container">
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, m in messages %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+{% endwith %}
+
+<h3>➕ เพิ่มสินค้าใหม่ (หรือแก้ไข)</h3>
+<form method="post" action="{{ url_for('product_save') }}" class="form-inline">
+  <input type="hidden" name="id" id="f_id">
+  <input name="barcode" id="f_barcode" placeholder="บาร์โค้ด*" required>
+  <input name="name" id="f_name" placeholder="ชื่อสินค้า*" required>
+  <select name="category_id" id="f_cat">
+    <option value="">-- หมวด --</option>
+    {% for c in categories %}<option value="{{c.id}}">{{c.name}}</option>{% endfor %}
+  </select>
+  <input name="price" id="f_price" type="number" step="0.01" placeholder="ราคาขาย*" required>
+  <input name="cost" id="f_cost" type="number" step="0.01" placeholder="ต้นทุน">
+  <input name="stock" id="f_stock" type="number" placeholder="สต๊อก" required>
+  <input name="unit" id="f_unit" placeholder="หน่วย" value="ชิ้น">
+  <button>บันทึก</button>
+</form>
+
+<h3>📋 สินค้าทั้งหมด</h3>
+<table class="data">
+  <thead><tr><th>บาร์โค้ด</th><th>ชื่อ</th><th>หมวด</th><th>ราคา</th><th>สต๊อก</th><th>จัดการ</th></tr></thead>
+  <tbody>
+  {% for p in products %}
+    <tr>
+      <td>{{ p.barcode }}</td>
+      <td>{{ p.name }}</td>
+      <td>{{ p.category_name or '-' }}</td>
+      <td>{{ "%.2f"|format(p.price) }}</td>
+      <td>{{ p.stock }} {{ p.unit }}</td>
+      <td>
+        <button onclick='edit({{ p.id }}, "{{ p.barcode }}", "{{ p.name|replace('"','\\"') }}", {{ p.category_id or 0 }}, {{ p.price }}, {{ p.cost }}, {{ p.stock }}, "{{ p.unit }}")'>แก้ไข</button>
+        <form method="post" action="{{ url_for('product_delete', pid=p.id) }}" style="display:inline" onsubmit="return confirm('ลบ?')">
+          <button class="danger">ลบ</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<script>
+function edit(id,barcode,name,cat,price,cost,stock,unit){
+  document.getElementById('f_id').value = id;
+  document.getElementById('f_barcode').value = barcode;
+  document.getElementById('f_name').value = name;
+  document.getElementById('f_cat').value = cat || '';
+  document.getElementById('f_price').value = price;
+  document.getElementById('f_cost').value = cost;
+  document.getElementById('f_stock').value = stock;
+  document.getElementById('f_unit').value = unit;
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+</script>
+</body></html>
