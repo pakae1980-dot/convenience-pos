@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8"><title>POS | ระบบการขายมืออาชีพ</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}">
+</head><body>
+
+<!-- ===== แถบบน ===== -->
+<header class="topbar2">
+  <span class="logo-cart">🛒</span>
+  <span class="brand-pos">POS</span>
+  <span class="brand-sep"></span>
+  <span class="brand-sub">ระบบการขายมืออาชีพ</span>
+  <span class="spacer"></span>
+  <span class="top-info">🏪 <span id="storeNameTop">{{ settings.get('store_name','ร้านสะดวกซื้อ') }}</span></span>
+  <span class="top-sep"></span>
+  <span class="top-info">👤 {{ current_user.full_name }}</span>
+  <span class="top-sep"></span>
+  <span class="top-info" id="clock">--/--/---- --:--:--</span>
+</header>
+
+<!-- ===== ค้นหา / สแกน + หมวดลัด ===== -->
+<div class="toolbar">
+  <span class="scan-label"><span class="ic">🔍</span> ค้นสินค้า / บาร์โค้ด</span>
+  <input id="barcode" placeholder="สแกนบาร์โค้ด หรือพิมพ์แล้ว Enter" autocomplete="off" autofocus>
+  <button type="button" class="btn-qr-show" id="btnShowQR">▦ แสดง QR Code</button>
+  <button type="button" class="btn-cam" id="btnCam">📷 กล้อง</button>
+</div>
+<video id="video" class="hidden" style="width:320px;max-height:200px;background:#000;margin:0 12px;border-radius:10px"></video>
+<canvas id="canvas" class="hidden"></canvas>
+
+<!-- ===== กลาง: ตะกร้า (ซ้าย) / หมวด+สินค้า (ขวา) ===== -->
+<div class="main">
+  <section class="panel" aria-label="รายการสินค้าในตะกร้า">
+    <div class="cart-wrap">
+      <table class="cart2">
+        <thead><tr><th class="c" style="width:40px">ลำดับ</th><th>สินค้า</th><th class="c" style="width:108px">จำนวน</th><th class="c" style="width:66px">ราคา/หน่วย</th><th class="c" style="width:74px">รวมเงิน</th><th style="width:36px"></th></tr></thead>
+        <tbody id="cart"></tbody>
+      </table>
+      <div class="cart-empty" id="cartEmpty">ยังไม่มีสินค้าในตะกร้า<br>สแกนบาร์โค้ด หรือกดเลือกสินค้าด้านขวา</div>
+    </div>
+    <div class="totals-strip">
+      <div class="tot-box"><div class="lbl">รวมสินค้า</div><div class="val"><span id="itemCount">0</span> <small>รายการ</small></div></div>
+      <div class="tot-box"><div class="lbl">ยอดรวมก่อนลด</div><div class="val"><span id="subTotalAmt">0.00</span> <small>บาท</small></div></div>
+      <div class="tot-box"><div class="lbl">ส่วนลด</div><input id="discount" type="number" min="0" step="0.01" value="0"> <span class="unit">บาท</span></div>
+      <div class="tot-box net"><div class="lbl">ยอดสุทธิ</div><div class="val" id="netTotal">0.00</div></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="เลือกสินค้า">
+    <div class="prod-head" style="padding-top:12px">
+      <h3>สินค้า <span id="prodCount" class="hint" style="color:var(--muted);font-size:13px"></span></h3>
+      <input id="prodSearch" placeholder="ค้นชื่อสินค้า หรือบาร์โค้ด...">
+    </div>
+    <div class="prod-grid" id="prodGrid"></div>
+  </section>
+</div>
+
+<!-- ===== ล่าง: ปุ่มฟังก์ชัน / ลูกค้า / ชำระเงิน ===== -->
+<div class="bottom">
+  <div class="actions">
+    <button type="button" class="act blue" id="btnSell"><span class="ic">🧾</span><span class="t">ขาย / ชำระเงิน</span><span class="k">(F12)</span></button>
+    <button type="button" class="act green" id="btnPrint"><span class="ic">🖨️</span><span class="t">พิมพ์ใบเสร็จ</span><span class="k">(F11)</span></button>
+    <button type="button" class="act orange" id="btnDiscount"><span class="ic">🏷️</span><span class="t">ส่วนลด</span><span class="k">(F6)</span></button>
+    <button type="button" class="act red" id="btnReturn"><span class="ic">↩️</span><span class="t">คืนสินค้า</span><span class="k">(F7)</span></button>
+    <button type="button" class="act purple" id="btnMember"><span class="ic">🎁</span><span class="t">สมาชิก</span><span class="k">(F8)</span></button>
+    <button type="button" class="act teal" id="btnReport"><span class="ic">📊</span><span class="t">รายงาน</span><span class="k">(F9)</span></button>
+    <button type="button" class="act dkblue" id="btnSettings"><span class="ic">⚙️</span><span class="t">ตั้งค่า</span><span class="k">(F10)</span></button>
+    <button type="button" class="act lgreen" id="btnProducts"><span class="ic">🗄️</span><span class="t">จัดการสินค้า</span><span class="k">(F3)</span></button>
+    <button type="button" class="act amber" id="btnStockIn"><span class="ic">📦</span><span class="t">รับสินค้า</span><span class="k">(F4)</span></button>
+    <button type="button" class="act red" id="btnLogout"><span class="ic">🚪</span><span class="t">ออกจากระบบ</span><span class="k">(F1)</span></button>
+  </div>
+
+  <div class="customer-box">
+    <h3>👤 ข้อมูลลูกค้า</h3>
+    <div class="row">ชื่อลูกค้า : <b id="custName">ลูกค้าทั่วไป</b></div>
+    <div class="row">เบอร์โทร : <b id="custPhone">-</b></div>
+    <button type="button" class="btn-change-cust" id="btnChangeCust">⇄ เปลี่ยนลูกค้า</button>
+  </div>
+
+  <div class="pay-box">
+    <h3>💳 ช่องทางการชำระเงิน</h3>
+    <div class="pay-cols">
+      <div class="pay-methods" id="payMethods">
+        <label><input type="radio" name="paym" value="cash" checked> เงินสด</label>
+        <label><input type="radio" name="paym" value="qr"> โอนเงิน QR</label>
+        <label><input type="radio" name="paym" value="promptpay"> พร้อมเพย์</label>
+      </div>
+      <div class="qr-mini">
+        <div class="qr-head" id="qrHead">เงินสด</div>
+        <div class="qr-body"><img id="qrMiniImg" alt="รูปช่องทางการชำระเงิน"></div>
+        <div class="amt" id="qrMiniAmt">0.00 บาท</div>
+      </div>
+    </div>
+    <button type="button" class="btn-confirm" id="btnConfirm">✓ ยืนยันการขาย (F12)</button>
+  </div>
+</div>
+
+<!-- ===== Modal: เงินสด ===== -->
+<div class="modal-bg" id="cashModal"><div class="modal">
+  <h2>💵 รับเงินสด</h2>
+  <div class="row" style="font-size:17px">ยอดสุทธิ: <b id="cashDue">0.00</b> บาท</div>
+  <label class="lab">จำนวนเงินที่รับ (บาท)</label>
+  <input id="cashReceived" type="number" min="0" step="0.01" placeholder="0.00">
+  <div class="money-grid">
+    <button type="button" data-money="20">20</button><button type="button" data-money="50">50</button><button type="button" data-money="100">100</button>
+    <button type="button" data-money="500">500</button><button type="button" data-money="1000">1000</button><button type="button" data-money="exact">พอดี</button>
+  </div>
+  <div class="change-big">เงินทอน: <span id="cashChange">0.00</span> บาท</div>
+  <div class="btns"><button type="button" class="btn-ok green" id="cashOk">ยืนยันการขาย</button><button type="button" class="btn-cancel" data-close>ยกเลิก</button></div>
+</div></div>
+
+<!-- ===== Modal: QR ใหญ่ ===== -->
+<div class="modal-bg" id="qrModal"><div class="modal">
+  <h2>▦ QR Code ชำระเงิน</h2>
+  <div class="qr-big"><img id="qrBigImg" alt="QR Code ชำระเงิน"></div>
+  <p id="qrBigText" style="text-align:center;font-size:17px;font-weight:700;color:var(--navy)"></p>
+  <p id="qrWarn" class="hidden" style="text-align:center;color:#c62828;font-size:14px">ยังไม่มีรูป QR ของร้าน และยังไม่ได้ตั้งค่า PromptPay ID — QR นี้ยังจ่ายไม่ได้จริง วางรูปในโฟลเดอร์ qr_payment.png / promptpay.png ข้างโปรแกรม หรือตั้ง PromptPay ID ที่ปุ่ม ⚙️ ตั้งค่า (F10)</p>
+  <div class="btns"><button type="button" class="btn-cancel" data-close>ปิด</button></div>
+</div></div>
+
+<!-- ===== Modal: ลูกค้า/สมาชิก ===== -->
+<div class="modal-bg" id="custModal"><div class="modal">
+  <h2>👤 ข้อมูลลูกค้า / สมาชิก</h2>
+  <label class="lab">ชื่อลูกค้า</label><input id="custNameIn" type="text" placeholder="ลูกค้าทั่วไป">
+  <label class="lab">เบอร์โทรศัพท์</label><input id="custPhoneIn" type="tel" placeholder="08x-xxx-xxxx">
+  <div class="btns"><button type="button" class="btn-ok" id="custOk">บันทึก</button><button type="button" class="btn-cancel" data-close>ยกเลิก</button></div>
+</div></div>
+
+<!-- ===== Modal: ตั้งค่า ===== -->
+<div class="modal-bg" id="setModal"><div class="modal">
+  <h2>⚙️ ตั้งค่าร้าน</h2>
+  <label class="lab">ชื่อร้าน (แสดงบนแถบบน)</label><input id="setStore" type="text">
+  <label class="lab">PromptPay ID ของร้าน (เบอร์มือถือ 10 หลัก / เลขประชาชน 13 หลัก / e-Wallet 15 หลัก)</label>
+  <input id="setPromptpay" type="text" placeholder="เช่น 0812345678">
+  <p style="font-size:13px;color:var(--muted)">ใช้สร้าง QR Code รับเงินจริงตามยอดขายแต่ละบิล</p>
+  <div class="btns"><button type="button" class="btn-ok" id="setOk">บันทึก</button><button type="button" class="btn-cancel" data-close>ยกเลิก</button></div>
+</div></div>
+
+<!-- ===== Modal: คืนสินค้า ===== -->
+<div class="modal-bg" id="retModal"><div class="modal">
+  <h2>↩️ คืนสินค้า</h2>
+  <p style="font-size:15px">กรอกเลขที่ใบเสร็จที่ต้องการคืน ระบบจะวนสต๊อกกลับเข้าคลังให้ทั้งบิล (คืนได้ครั้งเดียวต่อบิล)</p>
+  <label class="lab">เลขที่ใบเสร็จ</label><input id="retReceipt" type="text" placeholder="Rxxxx...">
+  <div id="retDetail" style="font-size:15px;margin-top:10px"></div>
+  <div class="btns"><button type="button" class="btn-ok" id="retOk" style="background:#dd2f27">ยืนยันคืนสินค้า</button><button type="button" class="btn-cancel" data-close>ยกเลิก</button></div>
+</div></div>
+
+<!-- ===== Modal: รับสินค้า ===== -->
+<div class="modal-bg" id="stockModal"><div class="modal">
+  <h2>📦 รับสินค้าเข้าคลัง</h2>
+  <label class="lab">บาร์โค้ดสินค้า (สแกนหรือพิมพ์ แล้ว Enter)</label><input id="stockBarcode" type="text">
+  <div id="stockName" style="font-weight:700;color:var(--navy);margin-top:8px"></div>
+  <label class="lab">จำนวนที่รับเข้า</label><input id="stockQty" type="number" min="1" value="1">
+  <div class="btns"><button type="button" class="btn-ok green" id="stockOk">บันทึก</button><button type="button" class="btn-cancel" data-close>ยกเลิก</button></div>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n||0).toFixed(2);
+let cart = [], lastSale = null;
+let customer = {name:'ลูกค้าทั่วไป', phone:''};
+
+// ===== นาฬิกา (ปี พ.ศ.) =====
+function tickClock(){
+  const d = new Date();
+  const p = n => String(n).padStart(2,'0');
+  $('clock').textContent = `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()+543} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+tickClock(); setInterval(tickClock, 1000);
+
+// ===== ตะกร้า =====
+function subtotal(){ return cart.reduce((s,c)=>s+c.price*c.qty,0); }
+function discountAmt(){ const d = parseFloat($('discount').value); return isNaN(d)||d<0 ? 0 : d; }
+function netTotal(){ return Math.max(0, subtotal() - discountAmt()); }
+function payMethod(){ const r = document.querySelector('input[name=paym]:checked'); return r ? r.value : 'cash'; }
+
+function render(){
+  const tb = $('cart'); tb.innerHTML = '';
+  cart.forEach((c,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="c">${i+1}</td><td><b>${c.name}</b><br><small style="color:var(--muted)">${c.barcode}</small></td>
+      <td class="c"><span class="qty-box"><button type="button" onclick="chgQty(${i},-1)">−</button>
+      <input type="number" min="1" max="${c.stock}" value="${c.qty}" onchange="setQty(${i},this.value)">
+      <button type="button" onclick="chgQty(${i},1)">+</button></span></td>
+      <td class="c">${fmt(c.price)}</td><td class="c"><b>${fmt(c.price*c.qty)}</b></td>
+      <td><button type="button" class="btn-del" onclick="removeItem(${i})" title="ลบรายการ">×</button></td>`;
+    tb.appendChild(tr);
+  });
+  $('cartEmpty').style.display = cart.length ? 'none' : 'block';
+  $('itemCount').textContent = cart.reduce((s,c)=>s+c.qty,0);
+  $('subTotalAmt').textContent = fmt(subtotal());
+  $('netTotal').textContent = fmt(netTotal());
+  updateQR();
+}
+function chgQty(i,d){ const q = cart[i].qty + d; if(q<1) return removeItem(i);
+  if(q>cart[i].stock) return alert('สต๊อกไม่พอ เหลือ '+cart[i].stock); cart[i].qty=q; render(); }
+function setQty(i,v){ const q = parseInt(v); if(isNaN(q)||q<1) return removeItem(i);
+  if(q>cart[i].stock){ alert('สต๊อกไม่พอ เหลือ '+cart[i].stock); cart[i].qty=cart[i].stock; } else cart[i].qty=q; render(); }
+function removeItem(i){ cart.splice(i,1); render(); }
+$('discount').addEventListener('input', render);
+
+async function addByBarcode(code){
+  if(!code) return;
+  const r = await fetch(`/api/product/${encodeURIComponent(code)}`);
+  if(r.status===404){ $('prodSearch').value = code; loadProducts(); alert('ไม่พบสินค้าบาร์โค้ดนี้ในระบบ: '+code); return; }
+  const {product} = await r.json();
+  const found = cart.find(c=>c.product_id===product.id);
+  if(found){ if(found.qty+1>product.stock) return alert('สต๊อกไม่พอ'); found.qty++; }
+  else { if(product.stock<1) return alert('สินค้าหมด'); cart.push({product_id:product.id, barcode:product.barcode, name:product.name, price:product.price, qty:1, stock:product.stock}); }
+  render();
+}
+$('barcode').addEventListener('keydown', e=>{ if(e.key==='Enter'){ addByBarcode($('barcode').value.trim()); $('barcode').value=''; }});
+
+// ===== รายการสินค้า (กดเพื่อหยิบ) =====
+let prodTimer=null;
+async function loadProducts(){
+  const q = $('prodSearch').value.trim();
+  const params = new URLSearchParams({limit:'500'});
+  if(q) params.set('q', q);
+  const r = await fetch(`/api/products?${params}`); const data = await r.json();
+  let list = data.products || [];
+  $('prodCount').textContent = data.ok ? `(แสดง ${list.length} จาก ${data.total_all} รายการ)` : '';
+  $('prodGrid').innerHTML = list.length ? '' : '<div class="prod-empty">ไม่พบสินค้าตามคำค้น — ลองค้นสั้นลง หรือสแกนบาร์โค้ด</div>';
+  list.forEach(p=>{
+    const b = document.createElement('button'); b.type='button'; b.className='prod-card';
+    b.innerHTML = `<span class="pname"></span><span class="pmeta">${p.barcode} · เหลือ ${p.stock} ${p.unit||''}</span><span class="pprice">${fmt(p.price)} <span>บาท</span></span>`;
+    b.querySelector('.pname').textContent = p.name;
+    b.onclick = ()=>addByBarcode(p.barcode);
+    $('prodGrid').appendChild(b);
+  });
+}
+$('prodSearch').addEventListener('input', ()=>{ clearTimeout(prodTimer); prodTimer=setTimeout(loadProducts,250); });
+
+// ===== รูปช่องชำระเงิน: รูปของร้านจากโฟลเดอร์ qr_codes ข้างโปรแกรม
+// เงินสด -> cash.png (ไม่มีรูป ใช้รูปธนบัตรที่เขียนว่า "เงินสด" ที่โปรแกรมสร้างให้)
+// โอนเงิน QR -> qr_payment.png / พร้อมเพย์ -> promptpay.png (ไม่มีรูป ใช้ QR จาก PromptPay ID + ยอดสุทธิ)
+function cashSvgUri(){
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220">
+<rect width="220" height="220" fill="#eaf7ee"/>
+<g transform="rotate(-8 110 110)"><rect x="18" y="58" width="184" height="104" rx="10" fill="#bfe3c8" stroke="#2e7d46" stroke-width="4"/>
+<circle cx="110" cy="110" r="30" fill="#fff" stroke="#2e7d46" stroke-width="3"/>
+<text x="110" y="122" text-anchor="middle" font-size="30" font-weight="bold" fill="#1b6b38" font-family="Tahoma">฿</text>
+<circle cx="38" cy="78" r="9" fill="#2e7d46"/><circle cx="182" cy="142" r="9" fill="#2e7d46"/></g>
+<text x="110" y="195" text-anchor="middle" font-size="34" font-weight="bold" fill="#14532d" font-family="Tahoma">เงินสด</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+let qrSeq = 0;
+async function updateQR(){
+  const amt = netTotal();
+  const seq = ++qrSeq;
+  $('qrMiniAmt').textContent = fmt(amt)+' บาท';
+  const method = payMethod();
+  const isCash = method==='cash';
+  $('qrHead').textContent = isCash ? 'เงินสด' : 'สแกน QR ชำระเงิน';
+  $('qrBigText').textContent = isCash ? 'ชำระด้วยเงินสด '+fmt(amt)+' บาท' : 'ยอดชำระ '+fmt(amt)+' บาท';
+  const kind = isCash ? 'cash' : (method==='qr' ? 'qr_payment' : (method==='promptpay' ? 'promptpay' : ''));
+  let src = isCash ? cashSvgUri() : `/api/qr?amount=${amt}`, usingStoreImg = false;
+  if(kind){
+    try{
+      const r = await fetch(`/api/store_qr?kind=${kind}`, {cache:'no-store'});
+      if(r.ok && seq===qrSeq){ src = `/api/store_qr?kind=${kind}&v=${amt}`; usingStoreImg = true; }
+    }catch(e){}
+  }
+  if(seq!==qrSeq) return;
+  $('qrMiniImg').src = src;
+  $('qrBigImg').src = src;
+  if(usingStoreImg || isCash){
+    $('qrWarn').classList.add('hidden');
+  } else {
+    fetch(`/api/qr?amount=${amt}`).then(r=>{ if(seq===qrSeq) $('qrWarn').classList.toggle('hidden', r.headers.get('X-QR-Configured')==='1'); }).catch(()=>{});
+  }
+}
+$('btnShowQR').addEventListener('click', ()=>{ updateQR(); openModal('qrModal'); });
+
+// ===== Modal ทั่วไป =====
+function openModal(id){ $(id).classList.add('open'); const inp = $(id).querySelector('input'); if(inp) setTimeout(()=>inp.focus(),50); }
+function closeModal(el){ el.classList.remove('open'); }
+document.querySelectorAll('.modal-bg').forEach(bg=>{
+  bg.addEventListener('click', e=>{ if(e.target===bg) closeModal(bg); });
+  bg.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click', ()=>closeModal(bg)));
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') document.querySelectorAll('.modal-bg.open').forEach(closeModal); });
+
+// ===== ขาย / ชำระเงิน =====
+function requestSell(){
+  if(!cart.length) return alert('ตะกร้าว่าง — เลือกสินค้าก่อนขาย');
+  if(payMethod()==='cash'){
+    $('cashDue').textContent = fmt(netTotal());
+    $('cashReceived').value=''; $('cashChange').textContent='0.00';
+    openModal('cashModal');
+  } else {
+    if(!confirm(`ยืนยันการขายยอดสุทธิ ${fmt(netTotal())} บาท ผ่าน ${$('payMethods').querySelector(':checked').parentElement.textContent.trim()}?`)) return;
+    doCheckout(netTotal());
+  }
+}
+function cashCalc(){
+  const due = netTotal(), got = parseFloat($('cashReceived').value)||0;
+  $('cashChange').textContent = fmt(Math.max(0, got-due));
+}
+$('cashReceived').addEventListener('input', cashCalc);
+document.querySelectorAll('[data-money]').forEach(b=>b.addEventListener('click', ()=>{
+  $('cashReceived').value = b.dataset.money==='exact' ? fmt(netTotal()) : (parseFloat($('cashReceived').value)||0) + parseFloat(b.dataset.money);
+  cashCalc();
+}));
+$('cashOk').addEventListener('click', ()=>{
+  const got = parseFloat($('cashReceived').value);
+  if(isNaN(got) || got < netTotal()) return alert('จำนวนเงินที่รับไม่พอ ต้องรับอย่างน้อย '+fmt(netTotal())+' บาท');
+  closeModal($('cashModal')); doCheckout(got);
+});
+
+async function doCheckout(payment){
+  const r = await fetch('/api/checkout', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ items: cart.map(c=>({product_id:c.product_id, qty:c.qty})), payment,
+      discount: discountAmt(), payment_method: payMethod(),
+      customer_name: customer.name==='ลูกค้าทั่วไป' ? '' : customer.name, customer_phone: customer.phone })});
+  const data = await r.json();
+  if(!data.ok) return alert('ผิดพลาด: '+data.message);
+  lastSale = data;
+  printReceipt(data);
+  alert(`ขายสำเร็จ!\nเลขที่บิล: ${data.receipt_no}\nยอดสุทธิ: ${fmt(data.total)} บาท\nเงินทอน: ${fmt(data.change)} บาท`);
+  cart = []; $('discount').value='0';
+  customer = {name:'ลูกค้าทั่วไป', phone:''}; $('custName').textContent='ลูกค้าทั่วไป'; $('custPhone').textContent='-';
+  render(); loadProducts(); $('barcode').focus();
+}
+function printReceipt(d){
+  const w = window.open('', '_blank', 'width=380,height=600');
+  if(!w) return;
+  const pm = {cash:'เงินสด', qr:'โอนเงิน QR', promptpay:'พร้อมเพย์'}[d.payment_method]||'เงินสด';
+  w.document.write(`<pre style="font-family:monospace;font-size:12px;width:280px">
+========== ใบเสร็จรับเงิน ==========
+${$('storeNameTop').textContent}
+เลขที่: ${d.receipt_no}
+วันที่ : ${d.datetime}
+พนักงาน: ${d.cashier}
+ชำระโดย: ${pm}${d.customer_name ? '\nลูกค้า: '+d.customer_name : ''}
+----------------------------------
+${d.items.map(i=>`${i.name}\n  ${fmt(i.price)} x ${i.qty} = ${fmt(i.subtotal)}`).join('\n')}
+----------------------------------
+รวมก่อนลด: ${fmt(d.subtotal)}
+ส่วนลด    : ${fmt(d.discount)}
+ยอดสุทธิ  : ${fmt(d.total)}
+รับเงิน   : ${fmt(d.payment)}
+ทอน       : ${fmt(d.change)}
+==================================
+      ขอบคุณที่ใช้บริการ
+    </pre>`);
+  w.document.close(); w.print();
+}
+$('btnConfirm').addEventListener('click', requestSell);
+$('btnSell').addEventListener('click', requestSell);
+document.querySelectorAll('input[name=paym]').forEach(r=>r.addEventListener('change', updateQR));
+
+// ===== ปุ่มฟังก์ชันต่างๆ =====
+$('btnPrint').addEventListener('click', ()=>{ if(lastSale) printReceipt(lastSale); else alert('ยังไม่มีรายการขายล่าสุดให้พิมพ์'); });
+$('btnDiscount').addEventListener('click', ()=>{ $('discount').focus(); $('discount').select(); });
+$('btnReport').addEventListener('click', ()=>{ location.href='/dashboard'; });
+$('btnProducts').addEventListener('click', ()=>{ location.href='/products'; });
+$('btnLogout').addEventListener('click', ()=>{ if(confirm('ออกจากระบบ?')) location.href='/logout'; });
+
+$('btnMember').addEventListener('click', openCust);
+$('btnChangeCust').addEventListener('click', openCust);
+function openCust(){ $('custNameIn').value = customer.name==='ลูกค้าทั่วไป'?'':customer.name; $('custPhoneIn').value=customer.phone; openModal('custModal'); }
+$('custOk').addEventListener('click', ()=>{
+  customer.name = $('custNameIn').value.trim() || 'ลูกค้าทั่วไป';
+  customer.phone = $('custPhoneIn').value.trim();
+  $('custName').textContent = customer.name; $('custPhone').textContent = customer.phone || '-';
+  closeModal($('custModal'));
+});
+
+$('btnSettings').addEventListener('click', async ()=>{
+  const r = await fetch('/api/settings'); const d = await r.json();
+  if(d.ok){ $('setStore').value = d.settings.store_name||''; $('setPromptpay').value = d.settings.promptpay_id||''; }
+  openModal('setModal');
+});
+$('setOk').addEventListener('click', async ()=>{
+  const body = {store_name: $('setStore').value.trim(), promptpay_id: $('setPromptpay').value.trim()};
+  await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  $('storeNameTop').textContent = body.store_name || 'ร้านสะดวกซื้อ';
+  closeModal($('setModal')); updateQR(); alert('บันทึกตั้งค่าแล้ว');
+});
+
+$('btnReturn').addEventListener('click', ()=>{ $('retReceipt').value=''; $('retDetail').innerHTML=''; openModal('retModal'); });
+$('retReceipt').addEventListener('change', async ()=>{
+  const no = $('retReceipt').value.trim(); if(!no) return;
+  const r = await fetch(`/api/receipt/${encodeURIComponent(no)}`); const d = await r.json();
+  $('retDetail').innerHTML = d.ok
+    ? `<b>บิล ${no}</b> ยอด ${fmt(d.sale.total)} บาท${d.sale.returned?' — <span style="color:red">คืนไปแล้ว</span>':''}<br>` +
+      d.items.map(i=>`• ${i.name} x${i.qty}`).join('<br>')
+    : '<span style="color:red">'+(d.message||'ไม่พบบิล')+'</span>';
+});
+$('retOk').addEventListener('click', async ()=>{
+  const no = $('retReceipt').value.trim(); if(!no) return alert('กรอกเลขที่ใบเสร็จก่อน');
+  if(!confirm(`คืนสินค้าทั้งบิล ${no} และวนสต๊อกกลับ?`)) return;
+  const r = await fetch('/api/return', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({receipt_no:no})});
+  const d = await r.json(); alert(d.message);
+  if(d.ok){ closeModal($('retModal')); loadProducts(); render(); }
+});
+
+$('btnStockIn').addEventListener('click', ()=>{ $('stockBarcode').value=''; $('stockName').textContent=''; $('stockQty').value=1; openModal('stockModal'); });
+async function stockLookup(){
+  const code = $('stockBarcode').value.trim(); if(!code) return;
+  const r = await fetch(`/api/product/${encodeURIComponent(code)}`); const d = await r.json();
+  $('stockName').textContent = d.ok ? `${d.product.name} (คงเหลือเดิม ${d.product.stock})` : 'ไม่พบสินค้าบาร์โค้ดนี้';
+}
+$('stockBarcode').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); stockLookup(); }});
+$('stockBarcode').addEventListener('change', stockLookup);
+$('stockOk').addEventListener('click', async ()=>{
+  const r = await fetch('/api/stock_in', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({barcode: $('stockBarcode').value.trim(), qty: parseInt($('stockQty').value)||0})});
+  const d = await r.json();
+  alert(d.ok ? `รับเข้าแล้ว: ${d.name} คงเหลือ ${d.stock}` : d.message);
+  if(d.ok){ closeModal($('stockModal')); loadProducts(); }
+});
+
+// ===== แป้น F-key ตามรูป =====
+document.addEventListener('keydown', e=>{
+  const k = e.key;
+  const map = {F1:'btnLogout',F3:'btnProducts',F4:'btnStockIn',F6:'btnDiscount',F7:'btnReturn',F8:'btnMember',F9:'btnReport',F10:'btnSettings',F11:'btnPrint',F12:'btnSell'};
+  if(map[k]){ e.preventDefault(); document.getElementById(map[k]).click(); }
+});
+
+// ===== กล้องสแกนบาร์โค้ด (Webcam) =====
+let stream=null, scanTimer=null;
+$('btnCam').addEventListener('click', async ()=>{
+  const video=$('video'), canvas=$('canvas');
+  if(!stream){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      video.srcObject=stream; video.classList.remove('hidden'); await video.play();
+      scanTimer=setInterval(async()=>{
+        if(!video.videoWidth) return;
+        canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+        canvas.getContext('2d').drawImage(video,0,0);
+        canvas.toBlob(async blob=>{
+          const fd=new FormData(); fd.append('image',blob,'frame.jpg');
+          const r=await fetch('/api/scan_image',{method:'POST',body:fd}); const d=await r.json();
+          if(d.ok && d.codes.length){ addByBarcode(d.codes[0]); }
+        },'image/jpeg');
+      },800);
+    }catch(err){ alert('เปิดกล้องไม่ได้: '+err.message); }
+  } else {
+    clearInterval(scanTimer); stream.getTracks().forEach(t=>t.stop()); stream=null; video.classList.add('hidden');
+  }
+});
+
+loadProducts(); render();
+</script>
+</body></html>
