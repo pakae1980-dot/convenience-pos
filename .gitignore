@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+app/pos.db
+app/qr_codes/*.png
+app/qr_codes/*.jpg
+app/qr_codes/*.jpeg
+build/
+dist/
+*.zip
+*.exe
