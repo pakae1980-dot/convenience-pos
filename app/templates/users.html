@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8"><title>ผู้ใช้</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<header class="topbar">
+  <span>👥 จัดการผู้ใช้</span>
+  <nav><a href="{{ url_for('pos') }}">🛒 หน้าขาย</a><a href="{{ url_for('logout') }}">🚪 ออก</a></nav>
+</header>
+<div class="container">
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, m in messages %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+{% endwith %}
+
+<h3>➕ เพิ่มผู้ใช้</h3>
+<form method="post" action="{{ url_for('user_save') }}" class="form-inline">
+  <input name="username" placeholder="username*" required>
+  <input name="password" type="password" placeholder="password*" required>
+  <input name="full_name" placeholder="ชื่อ-สกุล*" required>
+  <select name="role"><option value="staff">พนักงาน</option><option value="admin">แอดมิน</option></select>
+  <button>เพิ่ม</button>
+</form>
+
+<table class="data">
+  <thead><tr><th>username</th><th>ชื่อ</th><th>role</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.username }}</td>
+      <td>{{ u.full_name }}</td>
+      <td>{{ u.role }}</td>
+      <td>{{ '✅ ใช้งาน' if u.active else '⛔ ปิด' }}</td>
+      <td>
+        <form method="post" action="{{ url_for('user_toggle', uid=u.id) }}" style="display:inline">
+          <button>{{ 'ปิด' if u.active else 'เปิด' }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</body></html>
