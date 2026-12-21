@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8"><title>รายงาน</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<header class="topbar">
+  <span>📊 รายงานสรุป</span>
+  <nav><a href="{{ url_for('pos') }}">🛒 หน้าขาย</a><a href="{{ url_for('logout') }}">🚪 ออก</a></nav>
+</header>
+<div class="container">
+  <div class="tabs">
+    <a href="?period=day"   class="{{ 'active' if period=='day' }}">วันนี้</a>
+    <a href="?period=week"  class="{{ 'active' if period=='week' }}">สัปดาห์นี้</a>
+    <a href="?period=month" class="{{ 'active' if period=='month' }}">เดือนนี้</a>
+    <a href="?period=year"  class="{{ 'active' if period=='year' }}">ปีนี้</a>
+  </div>
+
+  <h2>{{ label }}</h2>
+  <div class="stat-row">
+    <div class="stat"><div>บิลทั้งหมด</div><b>{{ totals.bills }}</b></div>
+    <div class="stat"><div>ยอดขายรวม</div><b>{{ "%.2f"|format(totals.revenue) }} ฿</b></div>
+  </div>
+
+  <h3>📅 ยอดขายตามช่วงเวลา</h3>
+  <table class="data">
+    <thead><tr><th>ช่วงเวลา</th><th>จำนวนบิล</th><th>ยอดขาย (บาท)</th></tr></thead>
+    <tbody>
+      {% for d in daily %}
+        <tr><td>{{ d.period }}</td><td>{{ d.bills }}</td><td>{{ "%.2f"|format(d.revenue) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>🔥 สินค้าขายดี Top 10</h3>
+  <table class="data">
+    <thead><tr><th>สินค้า</th><th>จำนวน</th><th>ยอดขาย (บาท)</th></tr></thead>
+    <tbody>
+      {% for p in top_products %}
+        <tr><td>{{ p.name }}</td><td>{{ p.qty }}</td><td>{{ "%.2f"|format(p.revenue) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>👥 ยอดขายตามพนักงาน</h3>
+  <table class="data">
+    <thead><tr><th>พนักงาน</th><th>บิล</th><th>ยอดขาย (บาท)</th></tr></thead>
+    <tbody>
+      {% for s in by_staff %}
+        <tr><td>{{ s.full_name }}</td><td>{{ s.bills }}</td><td>{{ "%.2f"|format(s.revenue) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</body></html>
